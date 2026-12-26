@@ -81,10 +81,21 @@ def _change(c: QuestionChange) -> dict:
     }
 
 
+def _run_warning(r: GateResult) -> str | None:
+    if not r.blind:
+        return None
+    return (
+        f"Not a pass: {r.baseline_runs} baseline and {r.candidate_runs} candidate run(s) are too few for the "
+        "per-question gate to flag even a question that went from always right to always wrong. Run each question "
+        "at least 5 times (10 with fdr=true), log the extra runs, then compare again."
+    )
+
+
 def _gate_dict(r: GateResult) -> dict:
     return {
-        "verdict": "PASS" if r.passed else "FAIL",
+        "verdict": r.verdict,
         "reasons": r.reasons,
+        "warning": _run_warning(r),
         "questions": r.n_questions,
         "runs": {"baseline": r.baseline_runs, "candidate": r.candidate_runs},
         "accuracy": {
@@ -117,6 +128,7 @@ def compare_systems(
     min_drop: int = 2,
     alpha: float = 0.05,
     allow_overall_drop: float = 0.0,
+    fdr: bool = False,
     seed: int = 0,
 ) -> dict:
     """Paired comparison plus the regression gate verdict."""
@@ -128,7 +140,7 @@ def compare_systems(
     for name in (baseline, candidate):
         if name not in systems:
             raise ValueError(f"system {name!r} not found; have: {', '.join(sorted(systems))}")
-    cfg = GateConfig(min_drop=min_drop, alpha=alpha, allow_overall_drop=allow_overall_drop, seed=seed)
+    cfg = GateConfig(min_drop=min_drop, alpha=alpha, allow_overall_drop=allow_overall_drop, fdr=fdr, seed=seed)
     return _gate_dict(compare(systems[baseline], systems[candidate], cfg))
 
 
