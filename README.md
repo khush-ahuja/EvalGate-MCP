@@ -27,11 +27,15 @@ The overall difference is not significant (its interval includes 0, and the sign
 |---|---|
 | `list_result_files` | Results files in the results folder, with the systems, questions and runs in each |
 | `summarize` | Accuracy with a 95% bootstrap CI (over questions, runs kept together) and flip rate per system |
-| `compare_systems` | Paired difference with CI, sign test, per-question regressions beyond noise (one-sided Fisher exact test), PASS/FAIL verdict and a markdown report for a PR comment |
+| `compare_systems` | Paired difference with CI, sign test, per-question regressions beyond noise (one-sided Fisher exact test), a PASS / FAIL / INCONCLUSIVE verdict and a markdown report for a PR comment. `fdr=true` corrects for testing many questions |
 | `plan_eval_size` | The smallest gap a question set can detect, or how many questions a given gap needs |
 | `log_results` | Append one run of one system to a results file, so an agent can record its own eval runs |
 
-Also a `evalgate://guide` resource that explains every field, and a `review_change` prompt that walks the agent through a ship/no-ship decision. Server instructions tell the agent not to call a change an improvement when the CI includes 0, and to run each question at least 3 times.
+Also a `evalgate://guide` resource that explains every field, and a `review_change` prompt that walks the agent through a ship/no-ship decision. Server instructions tell the agent not to call a change an improvement when the CI includes 0, to run each question at least 5 times, and never to report INCONCLUSIVE as a pass.
+
+## When it refuses to say PASS
+
+With 3 runs per question, the gate cannot flag even a question that went from always right to always wrong (3/3 to 0/3 is p = 0.05 exactly, and the rule is p < 0.05). Version 0.1.0 answered PASS there, and its instructions told agents that 3 runs were enough, so an agent doing as it was told would have shipped a broken change. Since 0.2.0 the verdict is INCONCLUSIVE, with a `warning` that says how many runs to add. A test plays this through a real client: log 3 runs, get INCONCLUSIVE, log 2 more, get FAIL with the 3 broken questions named. The numbers behind the advice are in [EvalGate's README](https://github.com/khush-ahuja/EvalGate#how-many-runs).
 
 ## Guards
 
@@ -41,7 +45,7 @@ The server reads and writes local files on an agent's request, so file access is
 - Only `.jsonl` files; files over 20 MB, more than 50 files per call and more than 5,000 records per write are refused.
 - `log_results` only appends. It refuses a run number that already holds the same questions, so an agent can't overwrite or pad earlier results.
 - `EVALGATE_READ_ONLY=1` turns writing off entirely. Read tools carry `readOnlyHint`, so clients can auto-approve them and still ask before a write.
-- Bad input comes back as a readable `{"error": ...}` the agent can act on, not a stack trace.
+- Bad input comes back as an MCP tool error (`isError`) with a readable message. `log_results` publishes a typed schema, so malformed rows are rejected before anything is written.
 
 ## Use it
 
@@ -80,12 +84,12 @@ Then ask, for example: *"Compare prompt-v2 against prompt-v1 in results/ and tel
 
 ```bash
 pip install -e ".[dev]"
-pytest -q                      # 19 tests
+pytest -q                      # 21 tests
 python scripts/demo_stdio.py   # the server as a subprocess over stdio
 ```
 
 - `tests/test_core.py`: summaries, the gate on the example data, sample-size planning, every path-escape case (including a symlink pointing outside), and the append-only logging rules.
-- `tests/test_server.py`: a real MCP client session in process. It checks the tool list and annotations, a comparison over MCP, that a path escape returns an error instead of crashing, and that read-only mode blocks writes.
+- `tests/test_server.py`: a real MCP client session in process. It checks the tool list and annotations, a comparison over MCP, the INCONCLUSIVE-to-FAIL path above, that a path escape returns an error instead of crashing, that malformed rows are rejected, and that read-only mode blocks writes.
 - CI runs both suites plus the stdio demo on Python 3.10 and 3.12.
 
 ## Layout

@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "evalgate-mcp"
-version = "0.1.0"
+version = "0.2.0"
 description = "MCP server that lets coding agents check whether an LLM change really helped: repeated runs, confidence intervals, per-question regression gate"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
 dependencies = [
     "mcp>=2,<3",
-    "evalgate @ git+https://github.com/khush-ahuja/EvalGate.git@v0.1.0",
+    "evalgate @ git+https://github.com/khush-ahuja/EvalGate.git@v0.2.0",
 ]
 
 [project.optional-dependencies]
