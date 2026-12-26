@@ -53,6 +53,8 @@ The server reads and writes local files on an agent's request, so file access is
 pip install git+https://github.com/khush-ahuja/EvalGate-MCP.git
 ```
 
+Install from GitHub: the `evalgate-mcp` and `evalgate` packages on PyPI are different projects by other authors.
+
 Claude Code:
 
 ```bash
